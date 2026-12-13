@@ -1,0 +1,10 @@
+numpy==2.3.5
+pandas==3.0.1
+scipy==1.18.1
+scikit-learn==1.10.0
+scikit-survival==0.28.0
+lifelines==0.30.3
+pyarrow==26.0.1
+rdata==1.1.0
+xarray==2026.12.0
+joblib==1.6.0

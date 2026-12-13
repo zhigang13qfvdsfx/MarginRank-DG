@@ -1,0 +1,12 @@
+{
+  "earlier": "GSE62452",
+  "expanded": "GSE183795",
+  "earlier_n": 65,
+  "unique_rank_neighbours": 65,
+  "concordant_time_and_event": 65,
+  "rank_correlation_min": 0.87945191515492,
+  "rank_correlation_median": 0.9389924510841976,
+  "rank_correlation_max": 0.9498065761248987,
+  "next_best_correlation_max": 0.912623696185851,
+  "mutual_nearest": 65
+}

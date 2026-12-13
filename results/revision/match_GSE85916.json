@@ -1,0 +1,12 @@
+{
+  "earlier": "GSE85916",
+  "expanded": "E-MTAB-6134",
+  "earlier_n": 79,
+  "unique_rank_neighbours": 74,
+  "concordant_time_and_event": 72,
+  "rank_correlation_min": 0.8960590473907974,
+  "rank_correlation_median": 0.9214425455773757,
+  "rank_correlation_max": 0.9319079963833193,
+  "next_best_correlation_max": 0.9271255423737252,
+  "mutual_nearest": 73
+}

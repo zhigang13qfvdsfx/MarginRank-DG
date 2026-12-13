@@ -51,8 +51,8 @@ MODEL_COLORS = {
 MODEL_LABELS = {
     "v4_risk": "MarginRank-DG",
     "v4_marginrank": "MarginRank-DG",
-    "v2_risk": "Frozen v2",
-    "v2_predecessor": "Frozen v2",
+    "v2_risk": "Frozen v2.1",
+    "v2_predecessor": "Frozen v2.1",
     "legacy_risk": "Legacy score",
     "legacy_six_gene": "Legacy score",
     "clinical_oof_risk": "Clinical OOF",
@@ -127,19 +127,19 @@ def build_figure1() -> dict:
     off_axes(ax["a"])
     panel_title(ax["a"], "a", "Evidence architecture")
     stages = [
-        (0.10, "DEVELOP", "10 domains\nn=1,181", PALETTE["navy"]),
-        (0.36, "SELECT", "56 candidates\n11,681 genes", PALETTE["teal"]),
-        (0.63, "FREEZE", "40 genes\n6 anchors", PALETTE["orange"]),
-        (0.90, "VALIDATE", "PACA-CA once\nn=168", PALETTE["navy"]),
+        (0.08, "DEVELOP", "10 datasets\n1,181 records", PALETTE["navy"]),
+        (0.37, "SELECT", "56 candidates\n11,681 genes", PALETTE["teal"]),
+        (0.66, "FREEZE", "40 genes\n6 anchors", PALETTE["orange"]),
+        (0.93, "VALIDATE", "PACA-CA once\nn=168", PALETTE["navy"]),
     ]
-    ax["a"].plot([0.10, 0.90], [0.56, 0.56], color=PALETTE["light"], lw=2.2, zorder=1)
+    ax["a"].plot([0.08, 0.93], [0.56, 0.56], color=PALETTE["light"], lw=2.2, zorder=1)
     for (x, label, description, color), x_next in zip(stages[:-1], [stage[0] for stage in stages[1:]]):
         arrow(ax["a"], (x + 0.045, 0.56), (x_next - 0.045, 0.56), color=color)
     for x, label, description, color in stages:
         ax["a"].scatter(x, 0.56, s=470, color=color, edgecolor=PALETTE["white"], linewidth=1.2, zorder=3)
         ax["a"].text(x, 0.86, label, ha="center", va="center", fontsize=7.9, weight="bold")
         ax["a"].text(x, 0.22, description, ha="center", va="center", fontsize=7.0)
-    ax["a"].text(0.50, 0.03, "External outcomes opened only after freeze.", ha="center", fontsize=7.1)
+    ax["a"].text(0.50, 0.03, "Validation scoring followed model freeze.", ha="center", fontsize=7.1)
 
     data = audit.iloc[::-1].reset_index(drop=True)
     y = np.arange(len(data))
@@ -152,10 +152,10 @@ def build_figure1() -> dict:
     for yi, n, events in zip(y, data["n"], data["events"]):
         ax["b"].text(n + 5, yi, f"{events}/{n}", va="center", fontsize=7.4)
     ax["b"].set_yticks(y, [COHORT_LABELS.get(x, x) for x in data["domain"]])
-    ax["b"].set_xlabel("Patients (dark segment = events)")
+    ax["b"].set_xlabel("Records (dark segment = deaths)")
     ax["b"].set_xlim(0, 325)
     clean_axes(ax["b"], "x")
-    panel_title(ax["b"], "b", "Development evidence burden")
+    panel_title(ax["b"], "b", "Development records and deaths")
 
     roles = [
         ("Primary development", [1, 1, 0, 0]),
@@ -186,7 +186,7 @@ def build_figure1() -> dict:
     ax["c"].tick_params(length=0)
     for spine in ax["c"].spines.values():
         spine.set_visible(False)
-    panel_title(ax["c"], "c", "Non-overlapping cohort roles")
+    panel_title(ax["c"], "c", "Roles assigned to datasets")
 
     assay = pd.DataFrame(
         {
@@ -199,21 +199,23 @@ def build_figure1() -> dict:
     ax["d"].barh(yy, assay["RNA-seq"], color=PALETTE["blue"], label="RNA-seq")
     ax["d"].barh(yy, assay["Microarray"], left=assay["RNA-seq"], color=PALETTE["orange"], label="Microarray")
     totals = assay["RNA-seq"] + assay["Microarray"]
-    for yi, total in zip(yy, totals):
-        ax["d"].text(total + max(totals) * 0.02, yi, f"n={int(total)}", va="center", fontsize=7.7)
+    for index, (yi, total) in enumerate(zip(yy, totals)):
+        qualifier = "*" if index == 0 else ""
+        ax["d"].text(total + max(totals) * 0.02, yi, f"{int(total):,}{qualifier}", va="center", fontsize=7.7)
+    ax["d"].set_xlim(0, max(totals) * 1.17)
     ax["d"].set_yticks(yy, assay["role"])
-    ax["d"].set_xlabel("Patients")
+    ax["d"].set_xlabel("Records (* includes repeated records)")
     ax["d"].legend(frameon=False, loc="lower right")
     clean_axes(ax["d"], "x")
-    panel_title(ax["d"], "d", "Assay diversity across roles")
+    panel_title(ax["d"], "d", "Assay counts by role")
 
     gate_rows = [
         ("Nested development", 1, "PASS"),
         ("Missingness", 1, "PASS"),
         ("Invariance", 1, "PASS"),
         ("PACA-CA", 1, "PASS"),
-        ("GSE77435", 0, "supportive / NS"),
-        ("PRINCE", -1, "boundary fail"),
+        ("GSE77435", 0, "binary, imprecise"),
+        ("PRINCE", -1, "not supportive"),
         ("Software release", 1, "PASS"),
     ]
     gy = np.arange(len(gate_rows))[::-1]
@@ -233,9 +235,9 @@ def build_figure1() -> dict:
         fig,
         FIGURES,
         "Figure1_study_architecture",
-        "Study architecture and evidence governance",
-        ["Evidence architecture", "Development evidence burden", "Non-overlapping cohort roles", "Assay diversity across roles", "Prespecified result gates"],
-        ["minimalist flow", "stacked bar", "role matrix", "stacked bar", "status dot plot"],
+        "Study design and dataset roles",
+        ["Evidence architecture", "Development records and deaths", "Roles assigned to datasets", "Assay counts by role", "Prespecified result gates"],
+        ["flow", "stacked bar", "role matrix", "stacked bar", "status dot plot"],
     )
 
 
@@ -275,7 +277,7 @@ def build_figure2() -> dict:
     ax["b"].add_patch(Circle(center, 0.34, fill=False, edgecolor=PALETTE["light"], linewidth=1.0, linestyle="--"))
     ax["b"].add_patch(Circle(center, 0.18, fill=False, edgecolor=PALETTE["purple"], linewidth=1.4))
     ax["b"].text(center[0], center[1] + 0.04, "9 domains", ha="center", va="center", fontsize=8.2, weight="bold")
-    ax["b"].text(center[0], center[1] - 0.07, "train + inner\nLOSO select", ha="center", va="center", fontsize=7.2)
+    ax["b"].text(center[0], center[1] - 0.07, "inner-fold\nselection", ha="center", va="center", fontsize=7.2)
     for i, (name, angle) in enumerate(zip(names, angles)):
         x = center[0] + 0.39 * np.cos(angle)
         y = center[1] + 0.34 * np.sin(angle)
@@ -283,20 +285,20 @@ def build_figure2() -> dict:
         ax["b"].scatter(x, y, s=95 if i == 0 else 56, color=color, edgecolor=PALETTE["white"], linewidth=0.8, zorder=3)
         ha = "left" if np.cos(angle) > 0.2 else "right" if np.cos(angle) < -0.2 else "center"
         va = "bottom" if np.sin(angle) > 0.35 else "top" if np.sin(angle) < -0.35 else "center"
-        ax["b"].text(x + 0.02 * np.sign(np.cos(angle)), y + 0.02 * np.sign(np.sin(angle)), name, ha=ha, va=va, fontsize=6.7)
-    ax["b"].text(0.50, 0.05, "Outer holdout repeats across all 10 domains.", ha="center", fontsize=7.1)
+        ax["b"].text(x + 0.038 * np.sign(np.cos(angle)), y + 0.04 * np.sign(np.sin(angle)), name, ha=ha, va=va, fontsize=6.7)
+    ax["b"].text(0.50, 0.005, "Each domain serves as the outer holdout.", ha="center", fontsize=7.1)
 
     ordered = selected.sort_values("uno_c")
     y = np.arange(len(ordered))
     ax["c"].hlines(y, ordered["v2_uno_c"], ordered["uno_c"], color=PALETTE["light"], lw=2.0)
-    ax["c"].scatter(ordered["v2_uno_c"], y, color=PALETTE["blue"], s=28, label="Frozen v2", zorder=3)
+    ax["c"].scatter(ordered["v2_uno_c"], y, color=PALETTE["blue"], s=28, label="Frozen v2.1", zorder=3)
     ax["c"].scatter(ordered["uno_c"], y, color=PALETTE["navy"], s=34, label="MarginRank-DG", zorder=3)
     ax["c"].axvline(0.5, color=PALETTE["grey"], lw=0.8, ls="--")
     ax["c"].set_yticks(y, [COHORT_LABELS[x] for x in ordered["cohort"]])
     ax["c"].set_xlabel("Uno C-index")
-    ax["c"].legend(frameon=False, loc="lower right")
+    ax["c"].legend(frameon=False, loc="upper left",fontsize=7.2)
     clean_axes(ax["c"], "x")
-    panel_title(ax["c"], "c", "Cross-domain discrimination")
+    panel_title(ax["c"], "c", "Fixed-candidate discrimination")
 
     family_colors = {"anchor": PALETTE["navy"], "rank": PALETTE["blue"], "contrast": PALETTE["orange"], "hybrid": PALETTE["purple"]}
     ranking = ranking.copy()
@@ -331,7 +333,8 @@ def build_figure2() -> dict:
     ax["e"].scatter(plot["mean_uno"], y, color=colors, marker="o", s=32, label="Mean")
     ax["e"].set_yticks(y, plot["label"])
     ax["e"].set_xlabel("Uno C-index")
-    ax["e"].legend(frameon=False, loc="lower right")
+    ax["e"].set_ylim(-1.9,6.5)
+    ax["e"].legend(frameon=False, ncol=2, fontsize=7, loc="lower center",borderaxespad=0.22)
     clean_axes(ax["e"], "x")
     panel_title(ax["e"], "e", "Architecture ablation")
 
@@ -367,8 +370,8 @@ def build_figure2() -> dict:
         FIGURES,
         "Figure2_model_development",
         "MarginRank-DG development and selection",
-        ["MarginRank-DG mechanism", "Nested leave-one-domain-out design", "Cross-domain discrimination", "Candidate trade-off landscape", "Architecture ablation", "Paired domain effects"],
-        ["minimalist pipeline", "nested-circle schematic", "dumbbell plot", "bubble scatter", "paired dot plot", "violin and strip plot"],
+        ["MarginRank-DG mechanism", "Nested leave-one-domain-out design", "Fixed-candidate discrimination", "Candidate trade-off landscape", "Architecture ablation", "Paired domain effects"],
+        ["pipeline", "nested-circle schematic", "dumbbell plot", "bubble scatter", "paired dot plot", "violin and strip plot"],
     )
 
 
@@ -377,7 +380,7 @@ def build_figure3() -> dict:
     selected_features = read_csv("36_v4_marginrank_selected_features.csv")
     predictions = read_csv("37_v4_selected_loso_predictions.csv")
     full_rank = read_csv("46_v4_full_gene_survival_rank.csv")
-    fig, ax = mosaic((1.12, 0.90, 0.98))
+    fig, ax = mosaic((1.13, 1.11, 0.95))
 
     top = coefficients.nlargest(16, "absolute_coefficient").sort_values("coefficient")
     y = np.arange(len(top))
@@ -404,13 +407,15 @@ def build_figure3() -> dict:
     panel_title(ax["b"], "b", "All 40 model coefficients")
 
     gene_features = selected_features.loc[selected_features["feature_type"] == "gene"].copy()
-    frequency = gene_features.groupby("feature")["outer_test"].nunique().sort_values(ascending=False).head(18).sort_values()
+    frequency = gene_features.groupby("feature")["outer_test"].nunique().loc[lambda x:x>=9].sort_values(kind="stable")
     ax["c"].barh(np.arange(len(frequency)), frequency.values, color=PALETTE["purple"], height=0.68)
     ax["c"].set_yticks(np.arange(len(frequency)), frequency.index)
+    ax["c"].tick_params(axis="y",labelsize=7.6)
+    ax["a"].tick_params(axis="y",labelsize=7.6)
     ax["c"].set_xlim(0, 10.5)
     ax["c"].set_xlabel("Outer folds selecting gene (of 10)")
     clean_axes(ax["c"], "x")
-    panel_title(ax["c"], "c", "Nested selection frequency")
+    panel_title(ax["c"], "c", "Genes selected in 9 or 10 folds")
 
     pred = predictions.copy()
     pred["cohort_label"] = pred["cohort"].map(COHORT_LABELS)
@@ -418,7 +423,7 @@ def build_figure3() -> dict:
     sns.violinplot(data=pred, x="risk", y="cohort_label", order=order, color=PALETTE["pale_blue"], inner=None, cut=0, linewidth=0, ax=ax["d"])
     sns.boxplot(data=pred, x="risk", y="cohort_label", order=order, width=0.18, color=PALETTE["navy"], showfliers=False, boxprops={"alpha": 0.8}, whiskerprops={"linewidth": 0.7}, ax=ax["d"])
     ax["d"].axvline(0, color=PALETTE["grey"], lw=0.7, ls="--")
-    ax["d"].set_xlabel("LOSO raw risk")
+    ax["d"].set_xlabel("Held-out domain score")
     ax["d"].set_ylabel("")
     clean_axes(ax["d"], "x")
     panel_title(ax["d"], "d", "Continuous risk across domains")
@@ -468,7 +473,7 @@ def build_figure3() -> dict:
         FIGURES,
         "Figure3_frozen_model_anatomy",
         "Frozen model anatomy and stability",
-        ["Largest frozen coefficients", "All 40 model coefficients", "Nested selection frequency", "Continuous risk across domains", "Marginal and multivariable effects", "Gene effects across ten domains"],
+        ["Largest frozen coefficients", "All 40 model coefficients", "Genes selected in 9 or 10 folds", "Continuous risk across domains", "Marginal and multivariable effects", "Gene effects across ten domains"],
         ["lollipop plot", "histogram and rug", "horizontal bar", "violin and box plot", "bubble scatter", "heatmap"],
     )
 
@@ -491,7 +496,7 @@ def build_figure4() -> dict:
     ax["a"].set_ylabel("Risk-score correlation")
     ax["a"].legend(frameon=False, loc="lower left")
     clean_axes(ax["a"], "y")
-    panel_title(ax["a"], "a", "Risk stability under missingness")
+    panel_title(ax["a"], "a", "Score stability under missingness")
 
     ax["b"].plot(levels, summary["mean_uno_drop"], marker="o", color=PALETTE["navy"], label="Mean loss")
     ax["b"].plot(levels, summary["maximum_cohort_mean_uno_drop"], marker="D", color=PALETTE["coral"], label="Worst cohort mean")
@@ -500,7 +505,8 @@ def build_figure4() -> dict:
     ax["b"].set_xticks(levels, [f"{int(x)}%" for x in levels])
     ax["b"].set_xlabel("Input genes randomly masked")
     ax["b"].set_ylabel("Uno C-index loss")
-    ax["b"].legend(frameon=False, loc="upper left")
+    ax["b"].set_ylim(-.001,.052)
+    ax["b"].legend(frameon=False, loc="upper left",fontsize=7.1,ncol=2,columnspacing=.7)
     clean_axes(ax["b"], "y")
     panel_title(ax["b"], "b", "Discrimination loss under missingness")
 
@@ -533,6 +539,7 @@ def build_figure4() -> dict:
     q975 = audit["paca_ca_fixed_risk_permutation"]["null_q975"]
     ax["e"].axvline(q975, color=PALETTE["grey"], lw=1.0, ls="--")
     ax["e"].axvline(observed, color=PALETTE["coral"], lw=1.7)
+    ax["e"].set_xlim(.395,.69)
     ax["e"].text(observed + 0.003, ax["e"].get_ylim()[1] * 0.88, f"observed = {observed:.3f}", color=PALETTE["coral"], fontsize=7.5, va="top")
     ax["e"].text(q975 - 0.003, ax["e"].get_ylim()[1] * 0.70, f"null 97.5% = {q975:.3f}", color=PALETTE["mid"], fontsize=7.2, ha="right")
     ax["e"].set_xlabel("Harrell C under fixed-risk permutation")
@@ -543,14 +550,14 @@ def build_figure4() -> dict:
     conditions = [
         ("Nested selection", True),
         ("10/10 outer domains > chance", audit["descriptive_conditions"]["all_outer_domains_above_chance"]),
-        ("Mean gap <= 0.10", audit["descriptive_conditions"]["nested_mean_absolute_gap_le_0_10"]),
+        ("Mean absolute gap below 0.10", audit["descriptive_conditions"]["nested_mean_absolute_gap_le_0_10"]),
         ("Permutation null", audit["descriptive_conditions"]["paca_ca_fixed_risk_above_permutation_null"]),
         ("Missingness gates", True),
         ("Technical invariance (S3d)", True),
     ]
     gy = np.arange(len(conditions))[::-1]
     for yi, (label, passed) in zip(gy, conditions):
-        ax["f"].plot([0, 1], [yi, yi], color=PALETTE["light"], lw=0.8)
+        ax["f"].plot([.8, 1], [yi, yi], color=PALETTE["light"], lw=0.8)
         ax["f"].scatter(1 if passed else 0, yi, s=72, color=PALETTE["teal"] if passed else PALETTE["coral"], edgecolor=PALETTE["white"], linewidth=0.8, zorder=3)
         ax["f"].text(1.06, yi, "PASS" if passed else "REVIEW", va="center", fontsize=7.2)
     ax["f"].set_yticks([])
@@ -566,8 +573,8 @@ def build_figure4() -> dict:
         fig,
         FIGURES,
         "Figure4_technical_robustness",
-        "Missingness and anti-overfitting stress tests",
-        ["Risk stability under missingness", "Discrimination loss under missingness", "Replicate-level loss distributions", "Nested inner-to-outer performance", "PACA-CA fixed-risk permutation null", "Frozen-model stress audit"],
+        "Missingness and post-freeze diagnostics",
+        ["Score stability under missingness", "Discrimination loss under missingness", "Replicate-level loss distributions", "Nested inner-to-outer performance", "PACA-CA fixed-risk permutation null", "Frozen-model stress audit"],
         ["line and ribbon", "multi-line plot", "violin and box plot", "identity scatter", "null histogram", "status dot plot"],
     )
 
@@ -582,22 +589,18 @@ def build_figure5() -> dict:
     fig, ax = mosaic((0.86, 1.12, 1.02))
 
     off_axes(ax["a"])
-    panel_title(ax["a"], "a", "Untouched validation flow")
+    panel_title(ax["a"], "a", "Retrospective PACA-CA cohort")
     # A one-time eligibility lock is a sequence, not a process map.  Circles and
     # a single baseline make the temporal order explicit without repeating the
     # box language used in the study-architecture panels.
-    ax["a"].plot([0.14, 0.50, 0.86], [0.56, 0.56, 0.56], color=PALETTE["mid"], lw=1.5, zorder=1)
-    stages = [
-        (0.14, "SCREEN", "243 donors", PALETTE["blue"]),
-        (0.50, "LOCK", "168 eligible", PALETTE["teal"]),
-        (0.86, "SCORE", "136 deaths", PALETTE["orange"]),
-    ]
-    for step, (x, heading, detail, color) in enumerate(stages, start=1):
-        ax["a"].add_patch(Circle((x, 0.56), 0.075, facecolor="white", edgecolor=color, lw=2.0, zorder=2))
-        ax["a"].text(x, 0.56, str(step), ha="center", va="center", fontsize=10.0, weight="bold", color=color)
-        ax["a"].text(x, 0.76, heading, ha="center", va="center", fontsize=7.1, weight="bold", color=color)
-        ax["a"].text(x, 0.36, detail, ha="center", va="center", fontsize=8.2, color=PALETTE["dark"])
-    ax["a"].text(0.50, 0.17, "Primary untreated PACA-CA · exclusions frozen before any risk score", ha="center", fontsize=7.7, weight="bold", color=PALETTE["dark"])
+    flow = [(0.12,"243","OS eligible"),(0.50,"221","Linked sample"),(0.88,"168","Analysed")]
+    ax["a"].plot([.12,.88],[.68,.68],color=PALETTE["light"],lw=2,zorder=0)
+    for (x,n,t),c in zip(flow,["navy","blue","teal"]):
+        ax["a"].scatter(x,.68,s=610,facecolor="white",edgecolor=PALETTE[c],lw=1.5,zorder=3)
+        ax["a"].text(x,.68,n,ha="center",va="center",color=PALETTE[c],weight="bold",fontsize=9,zorder=4)
+        ax["a"].text(x,.44,t,ha="center",fontsize=7.3)
+    ax["a"].text(.5,.28,"168 donors, 136 deaths",ha="center",fontsize=8.3,weight="bold",color=PALETTE["navy"])
+    ax["a"].text(.5,.075,"Treatment record at sampling\n116 no treatment, 52 blank",ha="center",fontsize=7.7,linespacing=1.28)
 
     for event, label, color in [(1, "Death", PALETTE["coral"]), (0, "Censored", PALETTE["blue"])]:
         values = predictions.loc[predictions["OS_EVENT"] == event, "v4_risk"]
@@ -606,7 +609,8 @@ def build_figure5() -> dict:
     ax["b"].axvline(predictions["v4_risk"].median(), color=PALETTE["dark"], lw=0.8, ls="--")
     ax["b"].set_xlabel("Frozen raw risk")
     ax["b"].set_ylabel("Density")
-    ax["b"].legend(frameon=False)
+    ax["b"].set_xlim(-1.5,4.2)
+    ax["b"].legend(frameon=False,fontsize=7.4,loc="upper right")
     clean_axes(ax["b"], "y")
     panel_title(ax["b"], "b", "Outcome-stratified score distribution")
 
@@ -617,13 +621,14 @@ def build_figure5() -> dict:
         ax["c"].step(curve["time_months"], curve["survival"], where="post", color=tier_colors[tier], label=f"{tier_labels[tier]} (n={int(curve['n'].iloc[0])})")
     times = [0, 12, 24, 36, 48, 60]
     y_rows = {"low": -0.07, "middle": -0.13, "high": -0.19}
-    ax["c"].text(-11, -0.13, "At risk", ha="right", va="center", fontsize=7.3)
+    ax["c"].text(-4.0, -0.13, "At risk", ha="right", va="center", fontsize=7.3)
     for tier in ["low", "middle", "high"]:
         subset = predictions[predictions["risk_tier"] == tier]
         for time in times:
             count = int((subset["OS_TIME"] >= time).sum())
             ax["c"].text(time, y_rows[tier], str(count), ha="center", va="center", fontsize=6.9, color=tier_colors[tier])
-    ax["c"].set_xlim(0, 60)
+    ax["c"].set_xlim(-1.0, 61.0)
+    ax["c"].spines["left"].set_bounds(0, 1)
     ax["c"].set_ylim(-0.23, 1.03)
     ax["c"].set_yticks(np.linspace(0, 1, 6))
     ax["c"].set_xticks(times)
@@ -638,7 +643,7 @@ def build_figure5() -> dict:
     forest = pd.concat([forest, pd.DataFrame([{"model": "v4_adjusted", "hr_per_sd": adjusted["hr_per_sd"], "hr_ci_low": adjusted["hr_ci_low"], "hr_ci_high": adjusted["hr_ci_high"], "hr_p": adjusted["hr_p"]}])], ignore_index=True)
     order = ["legacy_risk", "clinical_oof_risk", "v2_risk", "v4_risk", "v4_adjusted", "combined_oof_risk"]
     forest = forest.set_index("model").loc[order].reset_index()
-    labels = ["Legacy score", "Clinical OOF", "Frozen v2", "MarginRank-DG", "Adjusted v4", "Combined OOF"]
+    labels = ["Legacy score", "Clinical OOF", "Frozen v2.1", "MarginRank-DG", "Adjusted v4", "Combined OOF"]
     yy = np.arange(len(forest))
     colors = [MODEL_COLORS.get(x, PALETTE["navy"]) if x != "v4_adjusted" else PALETTE["purple"] for x in forest["model"]]
     for i, row in forest.iterrows():
@@ -658,10 +663,10 @@ def build_figure5() -> dict:
         ax["e"].plot(values["time_months"], values["auc"], marker="o", color=MODEL_COLORS[model], label=MODEL_LABELS[model])
     ax["e"].axhline(0.5, color=PALETTE["grey"], lw=0.8, ls="--")
     ax["e"].set_xticks([12, 24, 36])
-    ax["e"].set_ylim(0.48, 0.79)
+    ax["e"].set_ylim(0.48, 0.96)
     ax["e"].set_xlabel("Time horizon (months)")
     ax["e"].set_ylabel("Time-dependent AUC")
-    ax["e"].legend(frameon=False, ncol=2, loc="upper left")
+    ax["e"].legend(frameon=False, ncol=2, loc="upper left",fontsize=7.1,columnspacing=.8)
     clean_axes(ax["e"], "both")
     panel_title(ax["e"], "e", "Time-dependent discrimination")
 
@@ -674,7 +679,7 @@ def build_figure5() -> dict:
         ax["f"].scatter(j, med, s=38, color=PALETTE["navy"], edgecolor="white", linewidth=0.5, zorder=3)
         ax["f"].text(j, hi + 0.008, f"{lo:.3f}-{hi:.3f}", ha="center", fontsize=7.4)
     ax["f"].axhline(0.5, color=PALETTE["grey"], lw=0.8, ls="--")
-    ax["f"].set_ylim(0.48, 0.70)
+    ax["f"].set_ylim(0.48, 0.725)
     ax["f"].set_xlabel("")
     ax["f"].set_ylabel("Bootstrap C-index")
     clean_axes(ax["f"], "y")
@@ -684,9 +689,9 @@ def build_figure5() -> dict:
         fig,
         FIGURES,
         "Figure5_paca_ca_validation",
-        "Untouched PACA-CA validation",
-        ["Untouched validation flow", "Outcome-stratified score distribution", "Risk-tertile survival separation", "External prognostic association", "Time-dependent discrimination", "Frozen-score bootstrap uncertainty"],
-        ["minimalist timeline", "density and rug", "Kaplan-Meier plot", "forest plot", "multi-line plot", "violin and interval plot"],
+        "Retrospective PACA-CA validation",
+        ["Retrospective PACA-CA cohort", "Outcome-stratified score distribution", "Risk-tertile survival separation", "External prognostic association", "Time-dependent discrimination", "Frozen-score bootstrap uncertainty"],
+        ["timeline", "density and rug", "Kaplan-Meier plot", "forest plot", "multi-line plot", "violin and interval plot"],
     )
 
 
@@ -696,6 +701,7 @@ def build_figure6() -> dict:
     subgroups = read_csv("41_v4_paca_ca_subgroups.csv")
     gate = read_json("41_v4_paca_ca_validation_gate.json")
     fig, ax = mosaic((0.94, 1.03, 1.03))
+    ax["a"].get_gridspec().update(wspace=.59)
 
     model_cols = ["legacy_risk", "clinical_oof_risk", "v2_risk", "v4_risk", "combined_oof_risk"]
     ci_rows = []
@@ -713,7 +719,7 @@ def build_figure6() -> dict:
     panel_title(ax["a"], "a", "Model discrimination in PACA-CA")
 
     delta_map = {
-        "v4 vs v2": "delta_uno_v4_vs_v2",
+        "v4 vs v2.1": "delta_uno_v4_vs_v2",
         "v4 vs legacy": "delta_uno_v4_vs_legacy",
         "Combined vs clinical": "delta_uno_combined_vs_clinical",
     }
@@ -736,6 +742,7 @@ def build_figure6() -> dict:
     colors = np.where(predictions["OS_EVENT"].to_numpy() == 1, PALETTE["coral"], PALETTE["blue"])
     ax["c"].scatter(predictions["clinical_oof_risk"], predictions["v4_risk"], s=22, color=colors, alpha=0.68, edgecolor="white", linewidth=0.3)
     ax["c"].text(0.04, 0.94, f"Spearman rho={rho:.2f}\n{format_p(rho_p)}", transform=ax["c"].transAxes, va="top", fontsize=7.8)
+    ax["c"].set_ylim(-.7,3.3)
     ax["c"].set_xlabel("Cross-fitted clinical risk")
     ax["c"].set_ylabel("Frozen transcriptomic risk")
     clean_axes(ax["c"], "both")
@@ -743,7 +750,7 @@ def build_figure6() -> dict:
 
     label_map = {
         "age_lt65": "Age <65",
-        "age_ge65": "Age >=65",
+        "age_ge65": "Age 65+",
         "female": "Female",
         "male": "Male",
         "stage_early_IA_IB_IIA": "Stage IA-IB-IIA",
@@ -753,7 +760,7 @@ def build_figure6() -> dict:
         "specimen_laser_or_other": "Laser/other specimen",
         "specimen_solid_tissue": "Solid tissue (n=19)",
         "reads_lt5m": "Reads <5M",
-        "reads_ge5m": "Reads >=5M",
+        "reads_ge5m": "Reads 5M+",
     }
     forest = subgroups.copy()
     forest["label"] = forest["subgroup"].map(label_map)
@@ -788,31 +795,31 @@ def build_figure6() -> dict:
 
     conditions = gate["readiness_conditions"]
     short = [
-        ("Fresh external gate", conditions["fresh independent validation is green"]),
-        ("Bootstrap lower bound", conditions["bootstrap lower 95% bound for v4 Uno C >= 0.55"]),
-        ("Point gain over v2", conditions["v4 Uno gain over frozen v2 predecessor >= 0.01"]),
-        ("Secure gain over v2", conditions["bootstrap probability v4 Uno > v2 Uno >= 0.80"]),
-        ("Combined clinical gain", conditions["combined Uno gain over cross-fitted clinical model >= 0.015"]),
-        ("Secure combined gain", conditions["bootstrap probability combined Uno > clinical Uno >= 0.80"]),
+        ("PACA-CA criteria", conditions["fresh independent validation is green"]),
+        ("Uno lower limit", conditions["bootstrap lower 95% bound for v4 Uno C >= 0.55"]),
+        ("Gain vs v2.1", conditions["v4 Uno gain over frozen v2 predecessor >= 0.01"]),
+        ("Bootstrap vs v2.1", conditions["bootstrap probability v4 Uno > v2 Uno >= 0.80"]),
+        ("Combined gain", conditions["combined Uno gain over cross-fitted clinical model >= 0.015"]),
+        ("Bootstrap vs clinical", conditions["bootstrap probability combined Uno > clinical Uno >= 0.80"]),
     ]
-    yy = np.arange(len(short))[::-1]
-    for yi, (name, passed) in zip(yy, short):
-        ax["f"].plot([0, 1], [yi, yi], color=PALETTE["light"], lw=0.8)
-        ax["f"].scatter(1 if passed else 0, yi, s=64, color=PALETTE["teal"] if passed else PALETTE["orange"], edgecolor="white", linewidth=0.5, zorder=3)
-        ax["f"].text((1 if passed else 0) + 0.08, yi, "pass" if passed else "not met", va="center", fontsize=7.5)
-    ax["f"].set_yticks(yy, [x[0] for x in short])
-    ax["f"].set_xticks([0, 1], ["Not met", "Met"])
-    ax["f"].set_xlim(-0.25, 1.35)
-    ax["f"].tick_params(axis="y", length=0)
-    clean_axes(ax["f"])
-    panel_title(ax["f"], "f", "Top-tier readiness remained amber")
+    off_axes(ax["f"])
+    rows=[("PACA-CA validation", ""),("Uno C lower limit $\\geq$ 0.55","0.557"),("Gain vs v2.1 $\\geq$ 0.01","0.014"),
+          ("Frac. vs v2.1 $\\geq$ 0.80","0.715"),("Gain vs clinical $\\geq$ 0.015","0.058"),("Frac. vs clinical $\\geq$ 0.80","1.000")]
+    for j,((lab,val),(_,ok)) in enumerate(zip(rows,short)):
+        yy=.90-j*.143
+        c=PALETTE["teal" if ok else "coral"]
+        ax["f"].plot([.01,.99],[yy-.07,yy-.07],lw=.6,color=PALETTE["light"])
+        ax["f"].text(.01,yy,lab,ha="left",va="center",fontsize=7.7)
+        ax["f"].text(.80,yy,val,ha="right",va="center",fontsize=7.3,weight="bold",color=PALETTE["dark"])
+        ax["f"].text(.995,yy,"Met" if ok else "Unmet",color=c,fontsize=7.2,ha="right",va="center",weight="bold")
+    panel_title(ax["f"], "f", "Computational-readiness rubric")
 
     return save_figure(
         fig,
         FIGURES,
         "Figure6_clinical_integration",
         "Clinical integration and subgroup consistency",
-        ["Model discrimination in PACA-CA", "Incremental discrimination", "Complementary clinical information", "Prespecified subgroup associations", "Subgroup discrimination", "Top-tier readiness remained amber"],
+        ["Model discrimination in PACA-CA", "Incremental discrimination", "Complementary clinical information", "Prespecified subgroup associations", "Subgroup discrimination", "Computational-readiness rubric"],
         ["interval plot", "violin and interval plot", "outcome scatter", "forest plot", "lollipop plot", "status dot plot"],
     )
 
@@ -820,29 +827,25 @@ def build_figure6() -> dict:
 def build_figure7() -> dict:
     gse_pred = read_csv("44_v4_gse77435_predictions.csv")
     roc = read_csv("44_v4_gse77435_roc_curve.csv")
-    gse_boot = read_csv("44_v4_gse77435_bootstrap.csv")
-    prince = read_csv("48_v4_prince_predictions.csv")
     prince_boot = read_csv("48_v4_prince_bootstrap.csv")
     prince_gate = read_json("48_v4_prince_exploratory_gate.json")
     fig, ax = mosaic((0.86, 1.04, 1.10))
 
     off_axes(ax["a"])
-    panel_title(ax["a"], "a", "Locked population spectrum")
-    # Population roles are ordered along one axis; the role labels carry the
-    # interpretation while the markers carry the cohort sizes and outcomes.
-    ax["a"].plot([0.13, 0.87], [0.55, 0.55], color=PALETTE["mid"], lw=1.5, zorder=1)
+    panel_title(ax["a"], "a", "Populations and evaluation roles")
+    ax["a"].plot([0.15, 0.85], [0.50, 0.50], color=PALETTE["mid"], lw=1.5, zorder=1)
     spectrum = [
-        (0.16, "PACA-CA", "primary\nuntreated", "n=168 · 136 events", "VALIDATED", PALETTE["navy"]),
-        (0.50, "GSE77435", "extreme\nsurvival", "n=24 · binary", "SUPPORTIVE", PALETTE["orange"]),
-        (0.84, "PRINCE", "treated\nmetastatic", "n=63 · 15 events", "REVERSED", PALETTE["coral"]),
+        (0.15, "PACA-CA", "Retrospective\nprimary tumour", "168 donors\n136 deaths", "Treatment record\nblank for 52", PALETTE["navy"]),
+        (0.50, "GSE77435", "Resected\nextreme survival", "24 cases\nBinary OS", "Imprecise AUC", PALETTE["orange"]),
+        (0.85, "PRINCE", "Pretreatment biopsies\nin metastatic trial", f"{prince_gate['n']} patients\n{prince_gate['events']} deaths", "OS from trial\ntreatment start", PALETTE["coral"]),
     ]
-    for step, (x, cohort, role, detail, status, color) in enumerate(spectrum, start=1):
-        ax["a"].add_patch(Circle((x, 0.55), 0.070, facecolor="white", edgecolor=color, lw=2.0, zorder=2))
-        ax["a"].text(x, 0.55, str(step), ha="center", va="center", fontsize=10.0, weight="bold", color=color)
-        ax["a"].text(x, 0.79, cohort, ha="center", va="center", fontsize=7.2, weight="bold", color=color)
-        ax["a"].text(x, 0.70, role, ha="center", va="center", fontsize=6.7, color=PALETTE["dark"])
-        ax["a"].text(x, 0.35, detail, ha="center", va="center", fontsize=7.0, color=PALETTE["dark"])
-        ax["a"].text(x, 0.17, status, ha="center", va="center", fontsize=7.0, weight="bold", color=color)
+    for step, (x, cohort, role, detail, note, color) in enumerate(spectrum, start=1):
+        ax["a"].add_patch(Circle((x, 0.50), 0.057, facecolor="white", edgecolor=color, lw=1.8, zorder=2))
+        ax["a"].text(x, 0.50, str(step), ha="center", va="center", fontsize=8.7, weight="bold", color=color)
+        ax["a"].text(x, 0.90, cohort, ha="center", va="center", fontsize=7.4, weight="bold", color=color)
+        ax["a"].text(x, 0.71, role, ha="center", va="center", fontsize=6.7, color=PALETTE["dark"])
+        ax["a"].text(x, 0.32, detail, ha="center", va="center", fontsize=6.3, color=PALETTE["dark"])
+        ax["a"].text(x, 0.14, note, ha="center", va="center", fontsize=6.7, color=PALETTE["dark"])
 
     ax["b"].plot([0, 1], [0, 1], color=PALETTE["grey"], lw=0.8, ls="--")
     ax["b"].plot(roc["false_positive_rate"], roc["true_positive_rate"], color=PALETTE["navy"], lw=1.8)
@@ -853,10 +856,10 @@ def build_figure7() -> dict:
     ax["b"].set_xlabel("False-positive rate")
     ax["b"].set_ylabel("True-positive rate")
     clean_axes(ax["b"])
-    panel_title(ax["b"], "b", "GSE77435 extreme-survival ROC")
+    panel_title(ax["b"], "b", "GSE77435 extreme-survival ROC", letter_x=-0.17)
 
     group_order = ["long", "short"]
-    sns.violinplot(data=gse_pred, x="SURVIVAL_GROUP", y="v4_marginrank_risk", order=group_order, palette=[PALETTE["pale_teal"], PALETTE["pale_coral"]], inner=None, cut=0, linewidth=0, ax=ax["c"])
+    sns.violinplot(data=gse_pred, x="SURVIVAL_GROUP", y="v4_marginrank_risk", order=group_order, hue="SURVIVAL_GROUP", palette=[PALETTE["pale_teal"], PALETTE["pale_coral"]], legend=False, inner=None, cut=0, linewidth=0, ax=ax["c"])
     for j, group in enumerate(group_order):
         values = gse_pred.loc[gse_pred["SURVIVAL_GROUP"] == group, "v4_marginrank_risk"].to_numpy()
         ax["c"].scatter(j + np.array(stable_jitter(len(values), 0.10)), values, s=30, color=PALETTE["teal"] if group == "long" else PALETTE["coral"], edgecolor="white", linewidth=0.45, alpha=0.9)
@@ -865,59 +868,83 @@ def build_figure7() -> dict:
     ax["c"].set_xlabel("")
     ax["c"].set_ylabel("Frozen raw risk")
     clean_axes(ax["c"], "y")
-    panel_title(ax["c"], "c", "GSE77435 direction was supportive")
+    panel_title(ax["c"], "c", "GSE77435 score distributions")
 
-    for event, marker, label, color in [(1, "o", "Death", PALETTE["coral"]), (0, "^", "Censored", PALETTE["blue"])]:
-        subset = prince[prince["OS_EVENT"] == event]
-        ax["d"].scatter(subset["v4_risk"], subset["OS_TIME"], marker=marker, s=34, color=color, alpha=0.75, edgecolor="white", linewidth=0.4, label=label)
-    slope, intercept = np.polyfit(prince["v4_risk"], prince["OS_TIME"], 1)
-    xline = np.linspace(prince["v4_risk"].min(), prince["v4_risk"].max(), 100)
-    ax["d"].plot(xline, intercept + slope * xline, color=PALETTE["coral"], lw=1.2)
-    rho, p = stats.spearmanr(prince["v4_risk"], prince["OS_TIME"])
-    ax["d"].text(0.04, 0.94, f"Spearman rho={rho:.2f}\n{format_p(p)}", transform=ax["d"].transAxes, va="top", fontsize=7.8)
-    ax["d"].set_xlabel("Frozen raw risk")
-    ax["d"].set_ylabel("Observed survival (months)")
-    ax["d"].legend(frameon=False)
-    clean_axes(ax["d"], "both")
-    panel_title(ax["d"], "d", "PRINCE showed inverse transport")
+    # Both estimates come from the archived right-censored survival analysis.
+    ax["d"].set_xscale("log")
+    ax["d"].axvline(1.0, color=PALETTE["grey"], lw=0.8, ls="--")
+    for row, key in [(2, "primary"), (1, "adjusted"),(0,"alt")]:
+        if key=="alt":
+            extra=pd.read_csv(ROOT / "results" / "revision" / "cox_checks.csv")
+            alt=extra.loc[extra.variance=="model"].iloc[0]
+            estimate=dict(hr_per_sd=alt.hr,hr_ci_low=alt.lo,hr_ci_high=alt.hi)
+        else:
+            estimate = prince_gate[key]
+        hr, low, high = (estimate[k] for k in ("hr_per_sd", "hr_ci_low", "hr_ci_high"))
+        ax["d"].errorbar(
+            hr, row, xerr=[[hr - low], [high - hr]], fmt="o", color=PALETTE["coral"],
+            markersize=5, elinewidth=1.3, capsize=2.5,
+        )
+        ax["d"].text(
+            0.97, row + 0.32, f"{hr:.3f} ({low:.3f}–{high:.3f})",
+            transform=ax["d"].get_yaxis_transform(), ha="right", va="center", fontsize=8,
+        )
+    ax["d"].text(
+        0.02, 0.99, f"{prince_gate['n']} patients, {prince_gate['events']} recorded deaths",
+        transform=ax["d"].transAxes, va="top", fontsize=7.3,
+    )
+    ax["d"].set_yticks([2,1,0], ["Unadjusted\nrobust", "Adjusted\nrobust", "Adjusted\nmodel-based"],fontsize=7.2)
+    ax["d"].set_xlim(0.18, 1.35)
+    ax["d"].set_ylim(-0.35, 2.90)
+    ax["d"].set_xticks([0.2, 0.3, 0.5, 0.7, 1.0], ["0.2", "0.3", "0.5", "0.7", "1.0"])
+    ax["d"].xaxis.set_minor_locator(NullLocator())
+    ax["d"].set_xlabel("Cox HR per SD of frozen risk (95% CI)")
+    clean_axes(ax["d"], "x")
+    panel_title(ax["d"], "d", "PRINCE Cox associations")
 
     prince_cols = ["v4_risk_uno", "v2_risk_uno", "legacy_risk_uno"]
-    prince_labels = ["MarginRank-DG", "Frozen v2", "Legacy score"]
+    prince_labels = ["MarginRank-DG", "Frozen v2.1", "Legacy score"]
     prince_colors = [PALETTE["coral"], PALETTE["blue"], PALETTE["grey"]]
     for column, label, color in zip(prince_cols, prince_labels, prince_colors):
         sns.kdeplot(prince_boot[column].dropna(), ax=ax["e"], color=color, fill=True, alpha=0.13, linewidth=1.4, label=label)
     ax["e"].axvline(0.5, color=PALETTE["dark"], lw=0.8, ls="--")
-    ax["e"].axvline(prince_gate["comparators"]["v4_risk"]["uno_c"] if "comparators" in prince_gate else 0.338, color=PALETTE["coral"], lw=1.0)
+    uno = prince_gate["primary"]["uno_c"]
+    uno_low, uno_high = prince_gate["bootstrap"]["uno_ci_95"]
+    ax["e"].axvline(uno, ymax=0.77, color=PALETTE["coral"], lw=1.0)
     ax["e"].set_xlim(0.05, 0.82)
-    ax["e"].set_xlabel("Bootstrap Uno C-index")
-    ax["e"].set_ylabel("Density")
-    ax["e"].legend(frameon=False)
+    ax["e"].set_ylim(0, ax["e"].get_ylim()[1] * 1.28)
+    ax["e"].text(
+        0.02, 0.96, f"Uno C={uno:.3f}\n95% CI {uno_low:.3f}–{uno_high:.3f}",
+        transform=ax["e"].transAxes, va="top", fontsize=7.6, color=PALETTE["coral"],
+    )
+    ax["e"].set_xlabel("18-month Uno C-index")
+    ax["e"].set_ylabel("Bootstrap density")
+    ax["e"].legend(frameon=False, loc="upper right")
     clean_axes(ax["e"], "y")
-    panel_title(ax["e"], "e", "PRINCE uncertainty preserved reversal")
+    panel_title(ax["e"], "e", "PRINCE discrimination and uncertainty")
 
     off_axes(ax["f"])
     panel_title(ax["f"], "f", "Intended-use boundary")
     ax["f"].set_xlim(0, 1)
     ax["f"].set_ylim(0, 1)
-    ax["f"].add_patch(Rectangle((0.08, 0.12), 0.48, 0.34, facecolor=PALETTE["pale_teal"], edgecolor="none", alpha=0.78))
-    ax["f"].add_patch(Rectangle((0.58, 0.46), 0.34, 0.34, facecolor=PALETTE["pale_coral"], edgecolor="none", alpha=0.70))
+    ax["f"].add_patch(Rectangle((0.03, 0.07), 0.51, 0.39, facecolor=PALETTE["pale_teal"], edgecolor="none", alpha=0.78))
+    ax["f"].add_patch(Rectangle((0.54, 0.41), 0.42, 0.39, facecolor=PALETTE["pale_coral"], edgecolor="none", alpha=0.70))
     ax["f"].scatter([0.28, 0.75], [0.29, 0.63], s=[90, 90], color=[PALETTE["teal"], PALETTE["coral"]], edgecolor="white", linewidth=0.8, zorder=3)
     ax["f"].text(0.28, 0.40, "IN SCOPE", ha="center", va="center", fontsize=7.2, weight="bold", color=PALETTE["teal"])
     ax["f"].text(0.75, 0.84, "OUT OF SCOPE", ha="center", va="center", fontsize=7.2, weight="bold", color=PALETTE["coral"])
-    ax["f"].text(0.28, 0.20, "untreated primary / resectable\nrelative-risk research", ha="center", va="top", fontsize=6.9, color=PALETTE["dark"])
-    ax["f"].text(0.75, 0.54, "treated metastatic\nabsolute survival / treatment", ha="center", va="top", fontsize=6.9, color=PALETTE["dark"])
-    ax["f"].set_xlabel("Primary untreated  →  treated metastatic")
+    ax["f"].text(0.28, 0.20, "primary / resectable PDAC\nrelative-risk research", ha="center", va="top", fontsize=6.9, color=PALETTE["dark"])
+    ax["f"].text(0.75, 0.54, "metastatic trial\nexploratory evaluation", ha="center", va="top", fontsize=6.9, color=PALETTE["dark"])
+    ax["f"].set_xlabel("Primary or resected  →  metastatic")
     ax["f"].set_ylabel("Relative-risk claim  →  treatment claim")
-    ax["f"].text(0.50, 0.04, "PRINCE failure narrows, not expands, the claim", ha="center", fontsize=7.5, weight="bold")
     clean_axes(ax["f"], "both")
 
     return save_figure(
         fig,
         FIGURES,
         "Figure7_external_stress_scope",
-        "External stress tests define scope",
-        ["Locked population spectrum", "GSE77435 extreme-survival ROC", "GSE77435 direction was supportive", "PRINCE showed inverse transport", "PRINCE uncertainty preserved reversal", "Intended-use boundary"],
-        ["population-role axis", "ROC curve", "violin and strip plot", "outcome scatter and trend", "density plot", "intended-use map"],
+        "Evaluation in two additional clinical settings",
+        ["Populations and evaluation roles", "GSE77435 extreme-survival ROC", "GSE77435 score distributions", "PRINCE Cox associations", "PRINCE discrimination and uncertainty", "Intended-use boundary"],
+        ["population-role axis", "ROC curve", "violin and strip plot", "Cox forest plot", "density plot", "intended-use map"],
     )
 
 
@@ -928,6 +955,7 @@ def build_figure8() -> dict:
     direct = read_csv("45_v4_gprofiler_enrichment.csv")
     fig, ax = mosaic((0.96, 1.06, 0.98))
 
+    ax["a"].get_gridspec().update(wspace=.74)
     ranked = full_rank.sort_values("signed_stability").reset_index(drop=True)
     x = np.linspace(0, 100, len(ranked))
     colors = np.where(ranked["signed_stability"] >= 0, PALETTE["coral"], PALETTE["teal"])
@@ -939,10 +967,11 @@ def build_figure8() -> dict:
     ]:
         row = ranked.loc[idx]
         ax["a"].annotate(row["gene"], (x[idx], row["signed_stability"]), xytext=offset, textcoords="offset points", fontsize=7.0, ha=align)
+    ax["a"].set_ylim(-6.5, 6.7)
     ax["a"].set_xlabel("Genome-wide rank percentile")
-    ax["a"].set_ylabel("Signed cross-domain stability")
+    ax["a"].set_ylabel("Signed stability")
     clean_axes(ax["a"], "y")
-    panel_title(ax["a"], "a", "Genome-wide survival stability", letter_x=-0.22)
+    panel_title(ax["a"], "a", "Genome-wide survival stability", letter_x=-0.31)
 
     desired = [
         ("adverse", "Cell Cycle Checkpoints"),
@@ -961,14 +990,14 @@ def build_figure8() -> dict:
             rows.append(matches.sort_values("p_value").iloc[0])
     top_terms = pd.DataFrame(rows)
     top_terms["score"] = -np.log10(top_terms["p_value"].clip(lower=1e-300))
-    top_terms["short_name"] = top_terms["name"].replace({"Valine, leucine and isoleucine degradation": "Branched-chain amino acid degradation"})
+    top_terms["short_name"] = top_terms["name"].replace({"Valine, leucine and isoleucine degradation": "BCAA catabolism"})
     top_terms = top_terms.sort_values("score")
     yy = np.arange(len(top_terms))
     term_colors = [PALETTE["coral"] if d == "adverse" else PALETTE["teal"] for d in top_terms["direction"]]
     ax["b"].hlines(yy, 0, top_terms["score"], color=term_colors, lw=1.6)
     ax["b"].scatter(top_terms["score"], yy, s=24 + 2.5 * top_terms["intersection_size"].clip(upper=80), color=term_colors, edgecolor="white", linewidth=0.5)
-    ax["b"].set_yticks(yy, top_terms["short_name"])
-    ax["b"].set_xlabel("-log10 enrichment P")
+    ax["b"].set_yticks(yy, top_terms["short_name"],fontsize=7.5)
+    ax["b"].set_xlabel("-log10 adjusted P")
     clean_axes(ax["b"], "x")
     panel_title(ax["b"], "b", "Cross-domain pathway context")
 
@@ -985,7 +1014,7 @@ def build_figure8() -> dict:
     ax["c"].set_yticks(y, counts.index)
     ax["c"].xaxis.set_major_formatter(lambda value, pos: f"{abs(int(value))}")
     ax["c"].set_xlabel("Robust enriched terms")
-    ax["c"].legend(frameon=False, loc="lower right")
+    ax["c"].legend(frameon=False, loc="upper right",fontsize=7.6)
     clean_axes(ax["c"], "x")
     panel_title(ax["c"], "c", "Evidence across annotation sources")
 
@@ -1011,12 +1040,13 @@ def build_figure8() -> dict:
     ax["e"].axvline(-math.log10(0.05), color=PALETTE["grey"], lw=0.8, ls="--")
     ax["e"].set_yticks(yy, direct_plot["label"])
     ax["e"].set_xlabel("-log10 adjusted P")
-    ax["e"].text(0.98, 0.05, "orange = all 40 genes", transform=ax["e"].transAxes, ha="right", fontsize=7.2)
+    ax["e"].set_ylim(-1.15,5.55)
+    ax["e"].text(1.18,-.90,"Orange, all genes   ·   Purple, negative coefficients",ha="center",fontsize=6.2)
     clean_axes(ax["e"], "x")
     panel_title(ax["e"], "e", "Direct selected-gene ORA was sparse")
 
     off_axes(ax["f"])
-    panel_title(ax["f"], "f", "Contextual program model")
+    panel_title(ax["f"], "f", "Programmes associated with risk")
     # Program-level evidence converges on a relative-risk interpretation.  The
     # bands preserve direction and pathway content while avoiding two competing
     # boxes that could be mistaken for a causal mechanistic diagram.
@@ -1024,21 +1054,21 @@ def build_figure8() -> dict:
     ax["f"].plot([0.10, 0.43], [0.31, 0.31], color=PALETTE["teal"], alpha=0.70, lw=11, solid_capstyle="round")
     arrow(ax["f"], (0.45, 0.69), (0.66, 0.58), PALETTE["coral"])
     arrow(ax["f"], (0.45, 0.31), (0.66, 0.42), PALETTE["teal"])
-    ax["f"].add_patch(Circle((0.75, 0.50), 0.095, facecolor="white", edgecolor=PALETTE["navy"], lw=2.0))
-    ax["f"].text(0.75, 0.50, "relative-risk\ncontext", ha="center", va="center", fontsize=6.9, weight="bold", color=PALETTE["navy"])
+    ax["f"].add_patch(Circle((0.78, 0.50), 0.156, facecolor="white", edgecolor=PALETTE["navy"], lw=2.0))
+    ax["f"].text(0.78, 0.50, "Relative risk", ha="center", va="center", fontsize=6.9, weight="bold", color=PALETTE["navy"])
     ax["f"].text(0.10, 0.84, "ADVERSE", ha="left", va="center", fontsize=7.5, weight="bold", color=PALETTE["coral"])
-    ax["f"].text(0.10, 0.78, "Cell-cycle checkpoints · DNA synthesis · mitotic programs", ha="left", va="center", fontsize=6.8, color=PALETTE["dark"])
-    ax["f"].text(0.10, 0.16, "FAVOURABLE", ha="left", va="center", fontsize=7.5, weight="bold", color=PALETTE["teal"])
-    ax["f"].text(0.10, 0.10, "Fatty-acid oxidation · pyruvate metabolism · pancreatic secretion", ha="left", va="center", fontsize=6.8, color=PALETTE["dark"])
-    ax["f"].text(0.50, 0.02, "Development context only · no causal mechanism claimed", ha="center", fontsize=7.1, weight="bold")
+    ax["f"].text(0.10, 0.78, "Cell cycle, DNA synthesis and mitosis", ha="left", va="center", fontsize=6.8, color=PALETTE["dark"])
+    ax["f"].text(0.10, 0.19, "FAVOURABLE", ha="left", va="center", fontsize=7.5, weight="bold", color=PALETTE["teal"])
+    ax["f"].text(0.10, 0.11, "Lipid metabolism and pancreatic secretion", ha="left", va="center", fontsize=6.8, color=PALETTE["dark"])
+    ax["f"].text(0.50, -0.001, "Associations in development data", ha="center", fontsize=7.1, weight="bold")
 
     return save_figure(
         fig,
         FIGURES,
         "Figure8_biological_context",
         "Cross-domain biological context",
-        ["Genome-wide survival stability", "Cross-domain pathway context", "Evidence across annotation sources", "Selected genes in global context", "Direct selected-gene ORA was sparse", "Contextual program model"],
-        ["ranked scatter", "enrichment lollipop", "diverging bar", "coefficient scatter", "horizontal bar", "converging program bands"],
+        ["Genome-wide survival stability", "Cross-domain pathway context", "Evidence across annotation sources", "Selected genes in global context", "Direct selected-gene ORA was sparse", "Programmes associated with risk"],
+        ["ranked scatter", "enrichment lollipop", "diverging bar", "coefficient scatter", "horizontal bar", "functional categories"],
     )
 
 
@@ -1060,25 +1090,25 @@ def build_figure9() -> dict:
     ax["a"].plot(xs, [0.56] * len(xs), color=PALETTE["mid"], lw=1.5, zorder=1)
     stages = [
         ("CELLS", "69,204", PALETTE["blue"]),
-        ("PATIENTS", "21 · 7 types", PALETTE["teal"]),
-        ("P-BULK", "137 origin", PALETTE["purple"]),
-        ("PROGRAM", "40 genes", PALETTE["orange"]),
+        ("PATIENTS", "21", PALETTE["teal"]),
+        ("PSEUDOBULKS", "137", PALETTE["purple"]),
+        ("GENES", "40", PALETTE["orange"]),
     ]
     for step, (x, (heading, detail, color)) in enumerate(zip(xs, stages), start=1):
         ax["a"].add_patch(Circle((x, 0.56), 0.062, facecolor="white", edgecolor=color, lw=2.0, zorder=2))
         ax["a"].text(x, 0.56, str(step), ha="center", va="center", fontsize=9.2, weight="bold", color=color)
         ax["a"].text(x, 0.76, heading, ha="center", va="center", fontsize=6.4, weight="bold", color=color)
         ax["a"].text(x, 0.36, detail, ha="center", va="center", fontsize=6.8, color=PALETTE["dark"])
-    ax["a"].text(0.50, 0.16, "Contextual score transfer only · survival model never refit", ha="center", fontsize=7.4, weight="bold")
+    ax["a"].text(0.50, 0.16, "Seven cell types, fixed coefficients", ha="center", fontsize=7.4, weight="bold")
 
     order = summary.sort_values("median_risk_program")["Celltypes"].tolist()
     sns.violinplot(data=pseudobulk, x="risk_program", y="Celltypes", order=order, color=PALETTE["pale_purple"], inner=None, cut=0, linewidth=0, ax=ax["b"])
     sns.boxplot(data=pseudobulk, x="risk_program", y="Celltypes", order=order, width=0.18, color=PALETTE["purple"], showfliers=False, ax=ax["b"])
     ax["b"].axvline(0, color=PALETTE["grey"], lw=0.8, ls="--")
-    ax["b"].set_xlabel("Signed program score")
+    ax["b"].set_xlabel("Signed programme score")
     ax["b"].set_ylabel("")
     clean_axes(ax["b"], "x")
-    panel_title(ax["b"], "b", "Program heterogeneity by cell type")
+    panel_title(ax["b"], "b", "Programme scores by cell type")
 
     genes = coefficients.nlargest(12, "absolute_coefficient")["gene"].tolist()
     cell_order = summary.sort_values("median_risk_program", ascending=False)["Celltypes"].tolist()
@@ -1107,26 +1137,26 @@ def build_figure9() -> dict:
     rho, p = stats.spearmanr(ductal["basal_minus_classical"], ductal["risk_program"])
     ax["d"].text(0.04, 0.94, f"rho={rho:.3f}\n{format_p(p)}", transform=ax["d"].transAxes, va="top", fontsize=7.8)
     ax["d"].set_xlabel("Basal minus classical score")
-    ax["d"].set_ylabel("Risk-program score")
+    ax["d"].set_ylabel("Programme score")
     clean_axes(ax["d"], "both")
     panel_title(ax["d"], "d", "Ductal basal-state alignment")
 
     pair = matched.sort_values("delta_lm_minus_pm1")
     yy = np.arange(len(pair))
     for i, row in enumerate(pair.itertuples()):
-        color = PALETTE["coral"] if row.delta_lm_minus_pm1 > 0 else PALETTE["teal"]
+        color = PALETTE["teal"]
         ax["e"].plot([row.Pm1, row.Lm], [i, i], color=PALETTE["light"], lw=2.0)
         ax["e"].scatter(row.Pm1, i, color=PALETTE["orange"], marker="o", s=32, edgecolor="white", linewidth=0.4, zorder=3)
         ax["e"].scatter(row.Lm, i, color=color, marker="D", s=32, edgecolor="white", linewidth=0.4, zorder=3)
     ax["e"].axvline(0, color=PALETTE["grey"], lw=0.7, ls="--")
     ax["e"].set_yticks(yy, pair["Patients"])
-    ax["e"].set_xlabel("Ductal program score")
-    ax["e"].legend(handles=[Line2D([0], [0], marker="o", color="none", markerfacecolor=PALETTE["orange"], label="Primary Pm1"), Line2D([0], [0], marker="D", color="none", markerfacecolor=PALETTE["teal"], label="Liver Lm")], frameon=False, loc="lower right")
+    ax["e"].set_xlabel("Ductal programme score")
+    ax["e"].legend(handles=[Line2D([0], [0], marker="o", color="none", markerfacecolor=PALETTE["orange"], label="Primary"), Line2D([0], [0], marker="D", color="none", markerfacecolor=PALETTE["teal"], label="Liver")], frameon=False, loc="upper right",fontsize=7.3)
     clean_axes(ax["e"], "x")
-    panel_title(ax["e"], "e", "Matched metastasis hypothesis failed")
+    panel_title(ax["e"], "e", "Matched ductal samples")
 
     off_axes(ax["f"])
-    panel_title(ax["f"], "f", "Reproducible software translation")
+    panel_title(ax["f"], "f", "Software checks")
     ax["f"].plot([0.10, 0.90], [0.60, 0.60], color=PALETTE["mid"], lw=1.5, zorder=1)
     pipeline = [
         (0.12, "EXPR", "HGNC", PALETTE["blue"]),
@@ -1148,16 +1178,16 @@ def build_figure9() -> dict:
     xs = np.linspace(0.12, 0.88, len(gates))
     for x, (label, passed) in zip(xs, gates):
         color = PALETTE["teal"] if passed else PALETTE["coral"]
-        ax["f"].scatter(x, 0.20, s=65, color=color, edgecolor="white", linewidth=0.5)
-        ax["f"].text(x, 0.08, label, ha="center", fontsize=6.6, color=PALETTE["dark"])
+        ax["f"].scatter(x, 0.26, s=45, color=color, edgecolor="white", linewidth=0.5)
+        ax["f"].text(x, 0.045, label, ha="center", fontsize=6.6, color=PALETTE["dark"])
 
     return save_figure(
         fig,
         FIGURES,
         "Figure9_single_cell_software",
         "Single-cell context and software translation",
-        ["Single-cell contextualization", "Program heterogeneity by cell type", "Selected-gene cellular localization", "Ductal basal-state alignment", "Matched metastasis hypothesis failed", "Reproducible software translation"],
-        ["minimalist provenance flow", "violin and box plot", "expression dot plot", "correlation scatter", "paired dumbbell", "minimalist software pipeline"],
+        ["Single-cell contextualization", "Programme scores by cell type", "Selected-gene cellular localization", "Ductal basal-state alignment", "Matched ductal samples", "Software checks"],
+        ["provenance flow", "violin and box plot", "expression dot plot", "correlation scatter", "paired dumbbell", "software pipeline"],
     )
 
 

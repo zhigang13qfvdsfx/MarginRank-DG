@@ -49,7 +49,7 @@ COHORT_LABELS = {
 
 MODEL_COLORS = {
     "MarginRank-DG": PALETTE["navy"],
-    "Frozen v2": PALETTE["blue"],
+    "Frozen v2.1": PALETTE["blue"],
     "Legacy score": PALETTE["grey"],
     "Clinical OOF": PALETTE["orange"],
     "Combined OOF": PALETTE["teal"],
@@ -148,10 +148,10 @@ def build_s1() -> dict:
     v1 = v1[v1["model"] == "rank_transsurv"]
     gates = [
         ("v1 rank-pair", float(v1["uno_c"].mean()), float(v1["uno_c"].min()), "FAIL"),
-        ("v2.1 BatchScale", read_json("18_v2_1_development_gate.json")["mean_uno_c"], read_json("18_v2_1_development_gate.json")["minimum_uno_c"], "PASS"),
+        ("v2.1 nested", read_json("18_v2_1_development_gate.json")["mean_uno_c"], read_json("18_v2_1_development_gate.json")["minimum_uno_c"], "PASS"),
         ("v3.0 CalibraGuard", read_json("26_v3_development_gate.json")["mean_uno_c"], read_json("26_v3_development_gate.json")["minimum_uno_c"], "FAIL"),
         ("v3.2 ten-domain", read_json("30_v3_2_development_gate.json")["mean_uno_c"], read_json("30_v3_2_development_gate.json")["minimum_uno_c"], "FAIL"),
-        ("v4 MarginRank-DG", read_json("37_v4_fixed_selection_gate.json")["mean_uno_c"], read_json("37_v4_fixed_selection_gate.json")["minimum_uno_c"], "PASS"),
+        ("v4 fixed model", read_json("37_v4_fixed_selection_gate.json")["mean_uno_c"], read_json("37_v4_fixed_selection_gate.json")["minimum_uno_c"], "PASS"),
     ]
     names, means, worsts, status = zip(*gates)
     y = np.arange(len(names))[::-1]
@@ -172,12 +172,12 @@ def build_s1() -> dict:
     for cohort, slope in read_json("14_external_gate.json")["calibration_slopes"].items():
         cal_rows.append(("v1 external", cohort, slope))
     for cohort, slope in read_json("24_v2_confirmation_gate.json")["calibration_slopes"].items():
-        cal_rows.append(("v2 confirmation", cohort, slope))
+        cal_rows.append(("v2.1 confirmation", cohort, slope))
     v3_cal = read_csv("26_v3_nested_outer_calibration.csv")
     for row in v3_cal.itertuples():
         cal_rows.append(("v3 development", COHORT_LABELS.get(row.cohort, row.cohort), row.point_calibration_slope))
     cal = pd.DataFrame(cal_rows, columns=["cycle", "cohort", "slope"])
-    order = ["v1 external", "v2 confirmation", "v3 development"]
+    order = ["v1 external", "v2.1 confirmation", "v3 development"]
     colors = [PALETTE["grey"], PALETTE["blue"], PALETTE["purple"]]
     ax["b"].axhspan(0.70, 1.30, color=PALETTE["pale_teal"], zorder=0)
     ax["b"].axhline(1.0, color=PALETTE["teal"], lw=0.9)
@@ -186,7 +186,7 @@ def build_s1() -> dict:
         jitter = np.asarray(stable_jitter(len(values), 0.12))
         ax["b"].scatter(x + jitter, values, s=27, color=color, alpha=0.85, edgecolor=PALETTE["white"], linewidth=0.5)
         ax["b"].scatter(x, np.median(values), marker="_", s=170, color=PALETTE["dark"], linewidth=1.4)
-    ax["b"].set_xticks(range(len(order)), ["v1\nexternal", "v2\nconfirmation", "v3\ndevelopment"])
+    ax["b"].set_xticks(range(len(order)), ["v1\nexternal", "v2.1\nconfirmation", "v3\ndevelopment"])
     ax["b"].set_ylabel("Calibration slope")
     ax["b"].set_ylim(0.25, 1.65)
     clean_axes(ax["b"], "y")
@@ -220,9 +220,9 @@ def build_s1() -> dict:
     off_axes(ax["d"])
     panel_title(ax["d"], "d", "Outcome-access decision log")
     stages = [
-        ("v1-v2", "2 external cohorts\ncalibration failed", PALETTE["coral"]),
-        ("v3.3", "GSE224564\nconsumed; red", PALETTE["coral"]),
-        ("v4", "PACA-CA\nprimary; green", PALETTE["teal"]),
+        ("v1–v2.1", "4 prior cohorts\ncalibration varied", PALETTE["coral"]),
+        ("v3.3", "GSE224564\nfailed validation", PALETTE["coral"]),
+        ("v4", "PACA-CA\ncriteria met", PALETTE["teal"]),
         ("stress", "GSE77435 NS\nPRINCE reversed", PALETTE["orange"]),
     ]
     xs = np.linspace(0.12, 0.88, len(stages))
@@ -231,13 +231,13 @@ def build_s1() -> dict:
         ax["d"].scatter(x, 0.55, s=92, color=color, edgecolor=PALETTE["white"], linewidth=0.9, zorder=3)
         ax["d"].text(x, 0.73 if i % 2 == 0 else 0.35, stage, ha="center", va="center", weight="bold", fontsize=8.0)
         ax["d"].text(x, 0.86 if i % 2 == 0 else 0.20, text, ha="center", va="center", fontsize=7.3)
-    ax["d"].text(0.50, 0.02, "No consumed cohort was returned to tuning", ha="center", fontsize=8.2, weight="bold")
+    ax["d"].text(0.50, 0.02, "No reuse for validation of the same model", ha="center", fontsize=8.2, weight="bold")
 
     return save_figure(
         fig,
         FIGURES,
         "SupplementaryFigureS1_algorithm_audit",
-        "Algorithmic progression and failure audit",
+        "Model development and earlier evaluations",
         ["Algorithmic progression", "Calibration did not transport", "One-time external results", "Outcome-access decision log"],
         ["lollipop", "strip plot", "forest plot", "timeline"],
     )
@@ -251,7 +251,7 @@ def build_s2() -> dict:
     labels = ["All-gene\nmean", "Stable\nmean", "TransSurv\nsimulation"]
     groups = [per_seed.loc[per_seed["model"] == model, "harrell_c"].to_numpy() for model in model_order]
     violin_with_points(ax["a"], groups, labels, [PALETTE["grey"], PALETTE["blue"], PALETTE["navy"]], "Mean held-out Harrell C", 0.5)
-    panel_title(ax["a"], "a", "Fresh simulation replicates")
+    panel_title(ax["a"], "a", "Independent simulation replicates")
 
     pivot = sim.pivot_table(index=["seed", "held_out"], columns="model", values="harrell_c").reset_index()
     gains = [
@@ -295,7 +295,7 @@ def build_s2() -> dict:
     ax["c"].tick_params(length=0)
     for spine in ax["c"].spines.values():
         spine.set_visible(False)
-    panel_title(ax["c"], "c", "Early real-data LOSO benchmark")
+    panel_title(ax["c"], "c", "Early cross-domain comparison")
 
     outer = read_csv("37_v4_selected_loso_metrics.csv").sort_values("uno_c")
     y = np.arange(len(outer))
@@ -304,18 +304,18 @@ def build_s2() -> dict:
     ax["d"].scatter(outer["uno_c"], y, s=31, color=PALETTE["navy"], label="Uno C")
     ax["d"].scatter(outer["harrell_c"], y, s=29, marker="s", facecolor=PALETTE["white"], edgecolor=PALETTE["orange"], label="Harrell C")
     ax["d"].set_yticks(y, [COHORT_LABELS.get(x, x) for x in outer["cohort"]])
-    ax["d"].set_xlabel("Nested leave-domain-out concordance")
+    ax["d"].set_xlabel("Fixed-candidate concordance")
     ax["d"].set_xlim(0.48, 0.72)
     ax["d"].legend(frameon=False, loc="lower right")
     clean_axes(ax["d"], "x")
-    panel_title(ax["d"], "d", "v4 ten-domain generalization")
+    panel_title(ax["d"], "d", "v4 selection across ten domains")
 
     return save_figure(
         fig,
         FIGURES,
         "SupplementaryFigureS2_simulation_nested",
-        "Simulation and nested validation",
-        ["Fresh simulation replicates", "Paired simulation gains", "Early real-data LOSO benchmark", "v4 ten-domain generalization"],
+        "Simulations and cross-domain evaluation",
+        ["Independent simulation replicates", "Paired simulation gains", "Early cross-domain comparison", "v4 selection across ten domains"],
         ["violin plot", "ECDF", "heatmap", "paired dot plot"],
     )
 
@@ -327,7 +327,7 @@ def build_s3() -> dict:
     ax["a"].scatter(candidates.loc[~selected, "worst_uno"], candidates.loc[~selected, "mean_uno"], c=candidates.loc[~selected, "sd_uno"], cmap="Purples_r", s=28, alpha=0.72, edgecolor=PALETTE["white"], linewidth=0.4)
     row = candidates.loc[selected].iloc[0]
     ax["a"].scatter(row["worst_uno"], row["mean_uno"], s=82, marker="*", color=PALETTE["orange"], edgecolor=PALETTE["dark"], linewidth=0.6, zorder=4)
-    ax["a"].annotate("locked v4", (row["worst_uno"], row["mean_uno"]), xytext=(-39, 13), textcoords="offset points", fontsize=7.5, arrowprops={"arrowstyle": "-", "color": PALETTE["mid"], "lw": 0.7})
+    ax["a"].annotate("locked v4", (row["worst_uno"], row["mean_uno"]), xytext=(-30, -20), textcoords="offset points", fontsize=7.5, arrowprops={"arrowstyle": "-", "color": PALETTE["mid"], "lw": 0.7})
     ax["a"].set_xlabel("Worst-domain Uno C")
     ax["a"].set_ylabel("Mean Uno C")
     clean_axes(ax["a"], "both")
@@ -392,7 +392,7 @@ def build_s4() -> dict:
     auc = read_csv("41_v4_paca_ca_time_auc.csv")
     label_map = {
         "v4_risk": "MarginRank-DG",
-        "v2_risk": "Frozen v2",
+        "v2_risk": "Frozen v2.1",
         "legacy_risk": "Legacy score",
         "clinical_oof_risk": "Clinical OOF",
         "combined_oof_risk": "Combined OOF",
@@ -404,14 +404,14 @@ def build_s4() -> dict:
     ax["a"].set_xticks([12, 24, 36])
     ax["a"].set_xlabel("Time (months)")
     ax["a"].set_ylabel("Time-dependent AUC")
-    ax["a"].set_ylim(0.49, 0.78)
-    ax["a"].legend(frameon=False, ncol=2, loc="lower center", fontsize=7.0)
+    ax["a"].set_ylim(0.48, 0.92)
+    ax["a"].legend(frameon=False, ncol=2, loc="upper left", fontsize=6.7, borderaxespad=0.1, columnspacing=0.85)
     clean_axes(ax["a"], "both")
     panel_title(ax["a"], "a", "PACA-CA time-dependent discrimination")
 
     boot = read_csv("41_v4_paca_ca_bootstrap.csv")
     cols = ["delta_uno_v4_vs_v2", "delta_uno_v4_vs_legacy", "delta_uno_combined_vs_clinical", "delta_uno_combined_vs_v4"]
-    labels = ["v4-v2", "v4-legacy", "combo-clinical", "combo-v4"]
+    labels = ["v4-v2.1", "v4-legacy", "combo-clinical", "combo-v4"]
     colors = [PALETTE["blue"], PALETTE["grey"], PALETTE["teal"], PALETTE["orange"]]
     violin_with_points(ax["b"], [boot[x].dropna().to_numpy() for x in cols], labels, colors, "Paired bootstrap Uno C difference", 0.0)
     ax["b"].tick_params(axis="x", labelrotation=18, labelsize=7.2)
@@ -468,7 +468,7 @@ def build_s4() -> dict:
 def build_s5() -> dict:
     fig, ax = mosaic()
     gpred = read_csv("44_v4_gse77435_predictions.csv")
-    label_map = {"v4_marginrank_risk": "MarginRank-DG", "v2_predecessor_risk": "Frozen v2", "legacy_six_gene_risk": "Legacy score"}
+    label_map = {"v4_marginrank_risk": "MarginRank-DG", "v2_predecessor_risk": "Frozen v2.1", "legacy_six_gene_risk": "Legacy score"}
     for model, label in label_map.items():
         fpr, tpr, _ = roc_curve(gpred["SHORT_SURVIVAL_LABEL"], gpred[model])
         value = roc_auc(fpr, tpr)
@@ -485,11 +485,12 @@ def build_s5() -> dict:
     gboot = read_csv("44_v4_gse77435_bootstrap.csv")
     perm = read_csv("44_v4_gse77435_permutation.csv")
     cols = ["v4_marginrank_auc", "v2_predecessor_auc", "legacy_six_gene_auc"]
-    labels = ["MarginRank-DG", "Frozen v2", "Legacy"]
+    labels = ["MarginRank-DG", "Frozen v2.1", "Legacy"]
     colors = [PALETTE["navy"], PALETTE["blue"], PALETTE["grey"]]
     violin_with_points(ax["b"], [gboot[c].dropna().to_numpy() for c in cols], labels, colors, "Bootstrap binary AUC", 0.5)
     null_q = np.quantile(perm["auc"].dropna(), [0.025, 0.975])
     ax["b"].axhspan(null_q[0], null_q[1], color=PALETTE["pale_orange"], alpha=0.75, zorder=0)
+    ax["b"].tick_params(axis="x",labelsize=7.4)
     ax["b"].set_ylim(0.05, 1.02)
     panel_title(ax["b"], "b", "GSE77435 uncertainty and null range")
 
@@ -507,12 +508,13 @@ def build_s5() -> dict:
     ax["c"].set_xlim(0.11, 2.6)
     ax["c"].set_xticks([0.2, 0.5, 1.0, 2.0], ["0.2", "0.5", "1", "2"])
     ax["c"].minorticks_off()
-    panel_title(ax["c"], "c", "PRINCE subgroup reversal")
+    panel_title(ax["c"], "c", "PRINCE subgroup estimates")
 
     pboot = read_csv("48_v4_prince_bootstrap.csv")
     pcols = ["v4_risk_uno", "v2_risk_uno", "legacy_risk_uno"]
-    plabels = ["MarginRank-DG", "Frozen v2", "Legacy"]
+    plabels = ["MarginRank-DG", "Frozen v2.1", "Legacy"]
     violin_with_points(ax["d"], [pboot[c].dropna().to_numpy() for c in pcols], plabels, colors, "Bootstrap Uno C", 0.5)
+    ax["d"].tick_params(axis="x",labelsize=7.4)
     ax["d"].set_ylim(0.02, 0.98)
     panel_title(ax["d"], "d", "PRINCE discrimination distributions")
 
@@ -520,8 +522,8 @@ def build_s5() -> dict:
         fig,
         FIGURES,
         "SupplementaryFigureS5_external_boundary",
-        "External stress tests and scope boundary",
-        ["GSE77435 extreme-survival ROC", "GSE77435 uncertainty and null range", "PRINCE subgroup reversal", "PRINCE discrimination distributions"],
+        "Extreme-survival and metastatic cohorts",
+        ["GSE77435 extreme-survival ROC", "GSE77435 uncertainty and null range", "PRINCE subgroup estimates", "PRINCE discrimination distributions"],
         ["ROC curve", "violin plot", "forest plot", "violin plot"],
     )
 
@@ -542,7 +544,7 @@ def build_s6() -> dict:
     ax["a"].scatter(selected["score"], y, s=sizes, c=pcolors, alpha=0.85, edgecolor=PALETTE["white"], linewidth=0.5)
     ax["a"].set_yticks(y, selected["label"])
     ax["a"].set_xlabel("-log10 enrichment P")
-    ax["a"].legend(handles=[Line2D([0], [0], marker="o", color="none", markerfacecolor=PALETTE["coral"], label="Adverse", markersize=6), Line2D([0], [0], marker="o", color="none", markerfacecolor=PALETTE["teal"], label="Favourable", markersize=6)], frameon=False, loc="lower right")
+    ax["a"].legend(handles=[Line2D([0], [0], marker="o", color="none", markerfacecolor=PALETTE["coral"], label="Adverse", markersize=6), Line2D([0], [0], marker="o", color="none", markerfacecolor=PALETTE["teal"], label="Favourable", markersize=6)], frameon=False, loc="upper right")
     clean_axes(ax["a"], "x")
     panel_title(ax["a"], "a", "Cross-domain pathway context")
 
@@ -583,9 +585,9 @@ def build_s6() -> dict:
         ax["c"].scatter(x, np.median(values), s=28, color=color, edgecolor=PALETTE["white"], linewidth=0.6, zorder=3)
     ax["c"].axhline(0, color=PALETTE["mid"], lw=0.8)
     ax["c"].set_xticks(range(len(order)), [x.replace(" cell", "") for x in order], rotation=35, ha="right")
-    ax["c"].set_ylabel("Pseudobulk program score")
+    ax["c"].set_ylabel("Pseudobulk programme score")
     clean_axes(ax["c"], "y")
-    panel_title(ax["c"], "c", "Cell-type risk-program heterogeneity")
+    panel_title(ax["c"], "c", "Programme scores by cell type")
 
     gate = read_json("49_software_release_gate.json")
     off_axes(ax["d"])
@@ -608,7 +610,7 @@ def build_s6() -> dict:
         FIGURES,
         "SupplementaryFigureS6_biology_software",
         "Biological context and software reproducibility",
-        ["Cross-domain pathway context", "Single-cell expression of locked genes", "Cell-type risk-program heterogeneity", "Reproducible software release"],
+        ["Cross-domain pathway context", "Single-cell expression of locked genes", "Programme scores by cell type", "Reproducible software release"],
         ["bubble plot", "dot plot", "violin plot", "workflow"],
     )
 
@@ -624,7 +626,7 @@ def main() -> None:
             "font": "Helvetica",
             "panel_titles": "single centered black title",
             "panel_borders": "none",
-            "palette": "low-saturation coordinated Nature-style palette",
+            "palette": "shared categorical palette",
             "pdf_source": "matplotlib vector PDF",
             "rasterization": "PNG and TIFF generated from PDF at 450 dpi",
         },
